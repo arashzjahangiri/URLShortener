@@ -40,8 +40,16 @@ func (s *shorten) shortenURL(c fiber.Ctx) error {
 		return response.Write(c, fiber.StatusBadRequest)
 	}
 
-	id, err := s.urls.Shorten(c.Context(), entities.URL(request.URL))
+	id, err := s.urls.Shorten(c.Context(), entities.URL(request.URL), request.Alias)
 	if err != nil {
+		if errors.Is(err, urls.ErrAliasConflict) {
+			response.Message = s.i18n.Translate("shorten.shorten_url.alias_conflict", language)
+			return response.Write(c, fiber.StatusConflict)
+		}
+		if errors.Is(err, urls.ErrAliasInvalid) {
+			response.Message = s.i18n.Translate("shorten.shorten_url.alias_invalid", language)
+			return response.Write(c, fiber.StatusBadRequest)
+		}
 		s.logger.Error("error retreiving the data", zap.Error(err))
 		response.Message = s.i18n.Translate("shorten.shorten_url.error_shorten", language)
 		return response.Write(c, fiber.StatusInternalServerError)

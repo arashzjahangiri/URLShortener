@@ -3,6 +3,8 @@
         "shorten_url": {
             "error_request": "Invalid request body has been given",
             "error_shorten": "Error occured while shorening the url, please retry later",
+            "alias_conflict": "The requested alias is already in use, please choose a different one",
+            "alias_invalid": "Alias must be 1-32 alphanumeric or hyphen characters",
             "success": "The url has been shorten successfully"
         },
         "retrieve_url": {
