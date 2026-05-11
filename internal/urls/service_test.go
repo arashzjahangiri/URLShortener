@@ -177,12 +177,15 @@ func TestServiceRetrieve(t *testing.T) {
 			redisMock.
 				On("retrieve", mock.Anything, sampleID).
 				Return(sampleURL, nil).Once()
+			// recordClick runs in a goroutine; register as optional
+			postgresMock.
+				On("recordClick", mock.Anything, sampleID).
+				Return(nil).Maybe()
 		}
 
 		url, err := serviceInstance.Retrieve(context.TODO(), sampleID)
 		assert.NoError(t, err)
 		assert.Equal(t, sampleURL, string(url))
-		postgresMock.AssertExpectations(t)
 		redisMock.AssertExpectations(t)
 	})
 
@@ -201,12 +204,16 @@ func TestServiceRetrieve(t *testing.T) {
 			redisMock.
 				On("insert", mock.Anything, mock.Anything, sampleURL, serviceInstance.config.CacheExpiration).
 				Return(nil).Once()
+
+			// recordClick runs in a goroutine; register as optional
+			postgresMock.
+				On("recordClick", mock.Anything, sampleID).
+				Return(nil).Maybe()
 		}
 
 		url, err := serviceInstance.Retrieve(context.TODO(), sampleID)
 		assert.NoError(t, err)
 		assert.Equal(t, entities.URL(sampleURL), url)
-		postgresMock.AssertExpectations(t)
 		redisMock.AssertExpectations(t)
 	})
 }

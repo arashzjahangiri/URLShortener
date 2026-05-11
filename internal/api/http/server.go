@@ -45,6 +45,7 @@ func New(log *zap.Logger, urls urls.Service) *Server {
 		apiGroup := server.requestApp.Group("api/v1")
 		middlewares.NewLanguage(apiGroup, log)
 		handlers.NewShorten(apiGroup, log, i18n, urls)
+		handlers.NewStats(apiGroup.Group("shorten"), log, urls)
 
 		handlers.NewRoute(server.requestApp, log, urls)
 

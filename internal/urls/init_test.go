@@ -14,6 +14,7 @@ import (
 	"github.com/stretchr/testify/mock"
 	"go.uber.org/zap"
 
+	"github.com/arashzjahangiri/URLShortener/internal/entities"
 	postgres_pkg "github.com/arashzjahangiri/URLShortener/pkg/databases/postgres"
 	redis_pkg "github.com/arashzjahangiri/URLShortener/pkg/databases/redis"
 	metrics_pkg "github.com/arashzjahangiri/URLShortener/pkg/observability/metrics"
@@ -102,6 +103,16 @@ func (m *mockPostgres) insert(ctx context.Context, id, url string, timestamp tim
 func (m *mockPostgres) retrieve(ctx context.Context, id string) (url string, err error) {
 	args := m.Called(ctx, id)
 	return args.Get(0).(string), args.Error(1)
+}
+
+func (m *mockPostgres) recordClick(ctx context.Context, urlID string) error {
+	args := m.Called(ctx, urlID)
+	return args.Error(0)
+}
+
+func (m *mockPostgres) getStats(ctx context.Context, id string) (entities.URLStats, error) {
+	args := m.Called(ctx, id)
+	return args.Get(0).(entities.URLStats), args.Error(1)
 }
 
 type mockRedis struct{ mock.Mock }

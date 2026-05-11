@@ -16,6 +16,8 @@ import (
 type Postgres interface {
 	insert(ctx context.Context, id, url string, timestamp time.Time) (err error)
 	retrieve(ctx context.Context, id string) (url string, err error)
+	recordClick(ctx context.Context, urlID string) error
+	getStats(ctx context.Context, id string) (entities.URLStats, error)
 }
 
 type postgres struct {
@@ -93,4 +95,32 @@ func (s *postgres) retrieve(ctx context.Context, id string) (url string, err err
 	}
 
 	return url, nil
+}
+
+const queryRecordClick = `INSERT INTO clicks (url_id, clicked_at) VALUES ($1, NOW())`
+
+func (s *postgres) recordClick(ctx context.Context, urlID string) error {
+	_, err := s.instance.ExecContext(ctx, queryRecordClick, urlID)
+	return err
+}
+
+const queryGetStats = `
+SELECT u.id, u.url, COUNT(c.id) AS clicks
+FROM urls u
+LEFT JOIN clicks c ON c.url_id = u.id
+WHERE u.id = $1
+GROUP BY u.id, u.url`
+
+var ErrStatsNotFound = errors.New("stats not found for id")
+
+func (s *postgres) getStats(ctx context.Context, id string) (entities.URLStats, error) {
+	var stats entities.URLStats
+	err := s.instance.QueryRowContext(ctx, queryGetStats, id).Scan(&stats.ID, &stats.OriginalURL, &stats.Clicks)
+	if err != nil {
+		if err == sql.ErrNoRows {
+			return entities.URLStats{}, ErrStatsNotFound
+		}
+		return entities.URLStats{}, err
+	}
+	return stats, nil
 }
