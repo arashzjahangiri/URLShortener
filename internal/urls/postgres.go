@@ -16,6 +16,7 @@ import (
 type Postgres interface {
 	insert(ctx context.Context, id, url string, timestamp time.Time) (err error)
 	retrieve(ctx context.Context, id string) (url string, err error)
+	delete(ctx context.Context, id string) error
 }
 
 type postgres struct {
@@ -93,4 +94,26 @@ func (s *postgres) retrieve(ctx context.Context, id string) (url string, err err
 	}
 
 	return url, nil
+}
+
+const queryDelete = `DELETE FROM urls WHERE id = $1`
+
+var ErrDeleteFailed = errors.New("error deleting url")
+
+func (s *postgres) delete(ctx context.Context, id string) error {
+	result, err := s.instance.ExecContext(ctx, queryDelete, id)
+	if err != nil {
+		return errors.Join(ErrDeleteFailed, err)
+	}
+
+	rows, err := result.RowsAffected()
+	if err != nil {
+		return errors.Join(ErrDeleteFailed, err)
+	}
+
+	if rows == 0 {
+		return ErrIDNotExists
+	}
+
+	return nil
 }

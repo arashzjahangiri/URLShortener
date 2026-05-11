@@ -104,6 +104,11 @@ func (m *mockPostgres) retrieve(ctx context.Context, id string) (url string, err
 	return args.Get(0).(string), args.Error(1)
 }
 
+func (m *mockPostgres) delete(ctx context.Context, id string) error {
+	args := m.Called(ctx, id)
+	return args.Error(0)
+}
+
 type mockRedis struct{ mock.Mock }
 
 func (m *mockRedis) insert(ctx context.Context, id, url string, expiration time.Duration) error {
@@ -114,4 +119,9 @@ func (m *mockRedis) insert(ctx context.Context, id, url string, expiration time.
 func (m *mockRedis) retrieve(ctx context.Context, id string) (url string, err error) {
 	args := m.Called(ctx, id)
 	return args.Get(0).(string), args.Error(1)
+}
+
+func (m *mockRedis) delete(ctx context.Context, id string) error {
+	args := m.Called(ctx, id)
+	return args.Error(0)
 }

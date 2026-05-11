@@ -98,6 +98,44 @@ func TestServiceShorten(t *testing.T) {
 	})
 }
 
+func TestServiceDelete(t *testing.T) {
+	const id = "abc123"
+
+	t.Run("success", func(t *testing.T) {
+		initializeServiceInstance()
+
+		postgresMock.On("delete", mock.Anything, id).Return(nil).Once()
+		redisMock.On("delete", mock.Anything, id).Return(nil).Once()
+
+		err := serviceInstance.Delete(context.TODO(), id)
+		assert.NoError(t, err)
+		postgresMock.AssertExpectations(t)
+		redisMock.AssertExpectations(t)
+	})
+
+	t.Run("not found", func(t *testing.T) {
+		initializeServiceInstance()
+
+		postgresMock.On("delete", mock.Anything, id).Return(ErrIDNotExists).Once()
+
+		err := serviceInstance.Delete(context.TODO(), id)
+		if !errors.Is(err, ErrDeleteIDNotFound) {
+			t.Errorf("expected ErrDeleteIDNotFound, got %v", err)
+		}
+		postgresMock.AssertExpectations(t)
+	})
+
+	t.Run("postgres error", func(t *testing.T) {
+		initializeServiceInstance()
+
+		postgresMock.On("delete", mock.Anything, id).Return(ErrDeleteFailed).Once()
+
+		err := serviceInstance.Delete(context.TODO(), id)
+		assert.Error(t, err)
+		postgresMock.AssertExpectations(t)
+	})
+}
+
 func TestGenerateKey(t *testing.T) {
 	key := serviceInstance.generateKey("anything", time.Now())
 
