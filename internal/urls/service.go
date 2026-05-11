@@ -21,6 +21,9 @@ type Service interface {
 
 	// Retrieve returns the actual url by giving url's shortened id
 	Retrieve(ctx context.Context, id string) (entities.URL, error)
+
+	// Stats returns click analytics for a shortened URL
+	Stats(ctx context.Context, id string) (entities.URLStats, error)
 }
 
 type service struct {
@@ -60,10 +63,6 @@ var (
 	ErrMaxRetriesForCollision = errors.New("max retries exceeded while generating unique key")
 )
 
-// Shorten stores the data and returns the shorten key
-// 1. generate key
-// 2. store on oracle
-// 3. retry on conflicts
 func (s *service) Shorten(ctx context.Context, url entities.URL) (key string, err error) {
 	defer func(start time.Time) {
 		var status = metrics_pkg.StatusFailure
@@ -82,37 +81,29 @@ func (s *service) Shorten(ctx context.Context, url entities.URL) (key string, er
 		err = s.postgres.insert(ctx, key, string(url), timestamp)
 		if err == nil {
 			_ = s.redis.insert(ctx, key, string(url), s.config.CacheExpiration)
-			return key, nil // success
+			return key, nil
 		}
 
 		if errors.Is(err, errUniqueConstraintViolated) {
-			// Collision: retry with new key
 			continue
 		}
 
-		// Some other DB error
 		return "", errors.Join(ErrInsertingIntoPostgres, err)
 	}
 
 	return "", ErrMaxRetriesForCollision
 }
 
-// generateKey generates a random key
-// 1. calculate current epoch timestamp
-// 2. generate a hash via sha256 from timestamp and the value
-// 3. calculate base62 of the trunicated hash
 func (s *service) generateKey(seed string, timestamp time.Time) string {
 	epoch := timestamp.UnixNano()
 	salt := strconv.FormatInt(epoch, 10)
 
-	// TODO: use mobile-number or account-id instead of value
 	hash := sha256.Sum256([]byte(seed + salt))
 	shortHash := hash[:s.config.ShortURLLength]
 
 	return encodeToBase62(shortHash)
 }
 
-// Base62 charset
 const base62Chars = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
 
 func encodeToBase62(input []byte) string {
@@ -126,7 +117,6 @@ func encodeToBase62(input []byte) string {
 		result.WriteByte(base62Chars[mod.Int64()])
 	}
 
-	// reverse result
 	runes := []rune(result.String())
 	for i, j := 0, len(runes)-1; i < j; i, j = i+1, j-1 {
 		runes[i], runes[j] = runes[j], runes[i]
@@ -140,7 +130,6 @@ var (
 	ErrRetreivingDataFromDatabase = errors.New("error retreiving data from database")
 )
 
-// Retrieve retrieves the key's value from the database
 func (s *service) Retrieve(ctx context.Context, id string) (value entities.URL, err error) {
 	defer func(start time.Time) {
 		var status = metrics_pkg.StatusFailure
@@ -153,9 +142,9 @@ func (s *service) Retrieve(ctx context.Context, id string) (value entities.URL, 
 
 	urlString, err := s.redis.retrieve(ctx, id)
 	if err == nil {
+		go s.postgres.recordClick(context.Background(), id) //nolint:errcheck
 		return entities.URL(urlString), nil
 	}
-	// todo: just log the error
 
 	urlString, err = s.postgres.retrieve(ctx, id)
 	if err != nil {
@@ -165,6 +154,20 @@ func (s *service) Retrieve(ctx context.Context, id string) (value entities.URL, 
 		return "", errors.Join(ErrRetreivingDataFromDatabase, err)
 	}
 	_ = s.redis.insert(ctx, id, urlString, s.config.CacheExpiration)
+	go s.postgres.recordClick(context.Background(), id) //nolint:errcheck
 
 	return entities.URL(urlString), nil
+}
+
+var ErrStatsIDNotFound = errors.New("no stats found for id")
+
+func (s *service) Stats(ctx context.Context, id string) (entities.URLStats, error) {
+	stats, err := s.postgres.getStats(ctx, id)
+	if err != nil {
+		if errors.Is(err, ErrStatsNotFound) {
+			return entities.URLStats{}, ErrStatsIDNotFound
+		}
+		return entities.URLStats{}, err
+	}
+	return stats, nil
 }
