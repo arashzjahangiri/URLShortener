@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"errors"
+	"time"
 
 	"github.com/gofiber/fiber/v3"
 	"go.uber.org/zap"
@@ -40,7 +41,8 @@ func (s *shorten) shortenURL(c fiber.Ctx) error {
 		return response.Write(c, fiber.StatusBadRequest)
 	}
 
-	id, err := s.urls.Shorten(c.Context(), entities.URL(request.URL))
+	expiresIn := time.Duration(request.ExpiresIn) * time.Second
+	id, err := s.urls.Shorten(c.Context(), entities.URL(request.URL), expiresIn)
 	if err != nil {
 		s.logger.Error("error retreiving the data", zap.Error(err))
 		response.Message = s.i18n.Translate("shorten.shorten_url.error_shorten", language)

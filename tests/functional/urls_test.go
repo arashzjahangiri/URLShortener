@@ -6,5 +6,5 @@ import (
 )
 
 func TestURLsShorten(t *testing.T) {
-	urlsService.Shorten(context.TODO(), "https://example.com/a-very-long-url")
+	urlsService.Shorten(context.TODO(), "https://example.com/a-very-long-url", 0)
 }
