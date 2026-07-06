@@ -3,8 +3,8 @@ package urls
 import (
 	"fmt"
 
-	"github.com/arashzjahangiri/URLShortener/internal/entities"
-	metrics_pkg "github.com/arashzjahangiri/URLShortener/pkg/observability/metrics"
+	"urlshortener/internal/entities"
+	metrics_pkg "urlshortener/pkg/observability/metrics"
 )
 
 type metrics struct {

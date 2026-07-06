@@ -8,7 +8,7 @@ import (
 	"github.com/jmoiron/sqlx"
 	_ "github.com/lib/pq"
 
-	"github.com/arashzjahangiri/URLShortener/pkg/observability/metrics"
+	"urlshortener/pkg/observability/metrics"
 )
 
 type Postgres struct {

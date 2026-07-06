@@ -6,7 +6,7 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"go.uber.org/zap"
 
-	"github.com/arashzjahangiri/URLShortener/internal/urls"
+	"urlshortener/internal/urls"
 )
 
 func NewRoute(r fiber.Router, logger *zap.Logger, urls urls.Service) {

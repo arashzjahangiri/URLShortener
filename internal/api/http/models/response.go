@@ -1,7 +1,7 @@
 package models
 
 import (
-	"github.com/arashzjahangiri/URLShortener/internal/entities"
+	"urlshortener/internal/entities"
 	"github.com/gofiber/fiber/v3"
 )
 

@@ -14,9 +14,9 @@ import (
 	"github.com/stretchr/testify/mock"
 	"go.uber.org/zap"
 
-	postgres_pkg "github.com/arashzjahangiri/URLShortener/pkg/databases/postgres"
-	redis_pkg "github.com/arashzjahangiri/URLShortener/pkg/databases/redis"
-	metrics_pkg "github.com/arashzjahangiri/URLShortener/pkg/observability/metrics"
+	postgres_pkg "urlshortener/pkg/databases/postgres"
+	redis_pkg "urlshortener/pkg/databases/redis"
+	metrics_pkg "urlshortener/pkg/observability/metrics"
 )
 
 var (

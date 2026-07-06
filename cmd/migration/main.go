@@ -6,9 +6,9 @@ import (
 	"log"
 	"strings"
 
-	"github.com/arashzjahangiri/URLShortener/internal/config"
-	"github.com/arashzjahangiri/URLShortener/internal/entities"
-	"github.com/arashzjahangiri/URLShortener/pkg/databases/postgres"
+	"urlshortener/internal/config"
+	"urlshortener/internal/entities"
+	"urlshortener/pkg/databases/postgres"
 )
 
 //go:embed schemas/*.sql

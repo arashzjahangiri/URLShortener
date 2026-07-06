@@ -5,8 +5,8 @@ import (
 
 	"go.uber.org/zap"
 
-	"github.com/arashzjahangiri/URLShortener/internal/api/http/i18n"
-	"github.com/arashzjahangiri/URLShortener/internal/entities"
+	"urlshortener/internal/api/http/i18n"
+	"urlshortener/internal/entities"
 )
 
 func TestReader(t *testing.T) {

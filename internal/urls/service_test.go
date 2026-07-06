@@ -9,7 +9,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 
-	"github.com/arashzjahangiri/URLShortener/internal/entities"
+	"urlshortener/internal/entities"
 )
 
 func TestServiceShorten(t *testing.T) {

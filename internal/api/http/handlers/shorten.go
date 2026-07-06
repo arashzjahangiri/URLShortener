@@ -6,10 +6,10 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"go.uber.org/zap"
 
-	"github.com/arashzjahangiri/URLShortener/internal/api/http/i18n"
-	"github.com/arashzjahangiri/URLShortener/internal/api/http/models"
-	"github.com/arashzjahangiri/URLShortener/internal/entities"
-	"github.com/arashzjahangiri/URLShortener/internal/urls"
+	"urlshortener/internal/api/http/i18n"
+	"urlshortener/internal/api/http/models"
+	"urlshortener/internal/entities"
+	"urlshortener/internal/urls"
 )
 
 func NewShorten(r fiber.Router, logger *zap.Logger, i18n i18n.I18N, urls urls.Service) {

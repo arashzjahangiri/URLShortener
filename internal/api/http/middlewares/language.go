@@ -3,7 +3,7 @@ package middlewares
 import (
 	"github.com/gofiber/fiber/v3"
 
-	"github.com/arashzjahangiri/URLShortener/internal/entities"
+	"urlshortener/internal/entities"
 	"go.uber.org/zap"
 )
 

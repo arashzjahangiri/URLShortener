@@ -9,7 +9,7 @@ import (
 
 	"github.com/kelseyhightower/envconfig"
 
-	"github.com/arashzjahangiri/URLShortener/internal/entities"
+	"urlshortener/internal/entities"
 )
 
 func Load(config any) (err error) {
@@ -43,13 +43,20 @@ var defaults string
 func setDefaults() error {
 	lines := strings.Split(defaults, "\n")
 	for _, line := range lines {
-		splits := strings.Split(line, "=")
+		line = strings.TrimSpace(line)
+		if len(line) == 0 {
+			continue
+		}
+
+		splits := strings.SplitN(line, "=", 2)
 		if len(splits) < 2 {
 			continue
 		}
 
-		key := strings.ReplaceAll(splits[0], seperator+seperator, seperator)
-		err := os.Setenv(key, splits[1])
+		key := strings.ReplaceAll(strings.TrimSpace(splits[0]), seperator+seperator, seperator)
+		value := strings.TrimSpace(splits[1])
+
+		err := os.Setenv(key, value)
 		if err != nil {
 			return fmt.Errorf("error set environment %s: %v", key, err)
 		}

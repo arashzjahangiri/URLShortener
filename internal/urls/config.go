@@ -3,8 +3,8 @@ package urls
 import (
 	"time"
 
-	Postgres_pkg "github.com/arashzjahangiri/URLShortener/pkg/databases/postgres"
-	redis_pkg "github.com/arashzjahangiri/URLShortener/pkg/databases/redis"
+	Postgres_pkg "urlshortener/pkg/databases/postgres"
+	redis_pkg "urlshortener/pkg/databases/redis"
 )
 
 type Config struct {

@@ -1,8 +1,8 @@
 package main
 
 import (
-	"github.com/arashzjahangiri/URLShortener/internal/urls"
-	"github.com/arashzjahangiri/URLShortener/pkg/observability/logger"
+	"urlshortener/internal/urls"
+	"urlshortener/pkg/observability/logger"
 )
 
 type Config struct {

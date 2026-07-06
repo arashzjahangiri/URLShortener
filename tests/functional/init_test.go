@@ -6,9 +6,9 @@ import (
 
 	"go.uber.org/zap"
 
-	"github.com/arashzjahangiri/URLShortener/internal/config"
-	"github.com/arashzjahangiri/URLShortener/internal/entities"
-	"github.com/arashzjahangiri/URLShortener/internal/urls"
+	"urlshortener/internal/config"
+	"urlshortener/internal/entities"
+	"urlshortener/internal/urls"
 )
 
 var urlsService urls.Service

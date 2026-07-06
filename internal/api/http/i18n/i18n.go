@@ -8,7 +8,7 @@ import (
 
 	"go.uber.org/zap"
 
-	"github.com/arashzjahangiri/URLShortener/internal/entities"
+	"urlshortener/internal/entities"
 )
 
 //go:embed languages/*.json

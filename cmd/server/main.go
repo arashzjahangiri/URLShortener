@@ -10,12 +10,12 @@ import (
 
 	"go.uber.org/zap"
 
-	"github.com/arashzjahangiri/URLShortener/cmd"
-	"github.com/arashzjahangiri/URLShortener/internal/api/http"
-	"github.com/arashzjahangiri/URLShortener/internal/config"
-	"github.com/arashzjahangiri/URLShortener/internal/entities"
-	"github.com/arashzjahangiri/URLShortener/internal/urls"
-	"github.com/arashzjahangiri/URLShortener/pkg/observability/logger"
+	"urlshortener/cmd"
+	"urlshortener/internal/api/http"
+	"urlshortener/internal/config"
+	"urlshortener/internal/entities"
+	"urlshortener/internal/urls"
+	"urlshortener/pkg/observability/logger"
 )
 
 func main() {

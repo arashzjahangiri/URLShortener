@@ -8,9 +8,9 @@ import (
 
 	"github.com/lib/pq"
 
-	"github.com/arashzjahangiri/URLShortener/internal/entities"
-	postgres_pkg "github.com/arashzjahangiri/URLShortener/pkg/databases/postgres"
-	metrics_pkg "github.com/arashzjahangiri/URLShortener/pkg/observability/metrics"
+	"urlshortener/internal/entities"
+	postgres_pkg "urlshortener/pkg/databases/postgres"
+	metrics_pkg "urlshortener/pkg/observability/metrics"
 )
 
 type Postgres interface {

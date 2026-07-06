@@ -11,10 +11,10 @@ import (
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 	"go.uber.org/zap"
 
-	"github.com/arashzjahangiri/URLShortener/internal/api/http/handlers"
-	"github.com/arashzjahangiri/URLShortener/internal/api/http/i18n"
-	"github.com/arashzjahangiri/URLShortener/internal/api/http/middlewares"
-	"github.com/arashzjahangiri/URLShortener/internal/urls"
+	"urlshortener/internal/api/http/handlers"
+	"urlshortener/internal/api/http/i18n"
+	"urlshortener/internal/api/http/middlewares"
+	"urlshortener/internal/urls"
 )
 
 type Server struct {

@@ -5,7 +5,7 @@ import (
 	"errors"
 	"time"
 
-	redis_pkg "github.com/arashzjahangiri/URLShortener/pkg/databases/redis"
+	redis_pkg "urlshortener/pkg/databases/redis"
 )
 
 type Redis interface {
