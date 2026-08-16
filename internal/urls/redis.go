@@ -11,6 +11,7 @@ import (
 type Redis interface {
 	insert(ctx context.Context, id, url string, expiration time.Duration) error
 	retrieve(ctx context.Context, id string) (url string, err error)
+	delete(ctx context.Context, id string) error
 }
 
 type redis struct {
@@ -65,4 +66,8 @@ func (s *redis) retrieve(ctx context.Context, id string) (string, error) {
 
 	// s.metrics.counter.WithLabelValues("SetInformation", "success").Inc()
 	return url, nil
+}
+
+func (s *redis) delete(ctx context.Context, id string) error {
+	return s.instance.Del(ctx, id).Err()
 }

@@ -10,6 +10,12 @@
             "not_exists": "The id not exists",
             "error": "Internal error while retrieving the url, please retry later",
             "success": "The url has been retrieved successfully"
+        },
+        "delete_url": {
+            "id_not_given": "The id value should be given",
+            "not_found": "The id does not exist",
+            "error": "Internal error while deleting the url, please retry later",
+            "success": "The url has been deleted successfully"
         }
     }
 }

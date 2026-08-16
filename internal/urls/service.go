@@ -21,6 +21,9 @@ type Service interface {
 
 	// Retrieve returns the actual url by giving url's shortened id
 	Retrieve(ctx context.Context, id string) (entities.URL, error)
+
+	// Delete removes a shortened URL by id from both postgres and redis
+	Delete(ctx context.Context, id string) error
 }
 
 type service struct {
@@ -167,4 +170,17 @@ func (s *service) Retrieve(ctx context.Context, id string) (value entities.URL, 
 	_ = s.redis.insert(ctx, id, urlString, s.config.CacheExpiration)
 
 	return entities.URL(urlString), nil
+}
+
+var ErrDeleteIDNotFound = errors.New("id not found, cannot delete")
+
+func (s *service) Delete(ctx context.Context, id string) error {
+	if err := s.postgres.delete(ctx, id); err != nil {
+		if errors.Is(err, ErrIDNotExists) {
+			return ErrDeleteIDNotFound
+		}
+		return err
+	}
+	_ = s.redis.delete(ctx, id)
+	return nil
 }

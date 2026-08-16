@@ -22,6 +22,7 @@ func NewShorten(r fiber.Router, logger *zap.Logger, i18n i18n.I18N, urls urls.Se
 	g := r.Group("shorten")
 	g.Post("/", handler.shortenURL)
 	g.Get("/:id", handler.retrieveURL)
+	g.Delete("/:id", handler.deleteURL)
 }
 
 type shorten struct {
@@ -50,6 +51,30 @@ func (s *shorten) shortenURL(c fiber.Ctx) error {
 	response.Request = models.ShortenURLResponse{ID: id}
 	response.Message = s.i18n.Translate("shorten.shorten_url.success", language)
 	return response.Write(c, fiber.StatusCreated)
+}
+
+func (s *shorten) deleteURL(c fiber.Ctx) error {
+	response := &models.Response{}
+	language, _ := c.Locals("language").(entities.Language)
+
+	id := c.Params("id")
+	if len(id) == 0 {
+		response.Message = s.i18n.Translate("shorten.delete_url.id_not_given", language)
+		return response.Write(c, fiber.StatusBadRequest)
+	}
+
+	if err := s.urls.Delete(c.Context(), id); err != nil {
+		if errors.Is(err, urls.ErrDeleteIDNotFound) {
+			response.Message = s.i18n.Translate("shorten.delete_url.not_found", language)
+			return response.Write(c, fiber.StatusNotFound)
+		}
+		s.logger.Error("error deleting url", zap.String("id", id), zap.Error(err))
+		response.Message = s.i18n.Translate("shorten.delete_url.error", language)
+		return response.Write(c, fiber.StatusInternalServerError)
+	}
+
+	response.Message = s.i18n.Translate("shorten.delete_url.success", language)
+	return response.Write(c, fiber.StatusNoContent)
 }
 
 func (s *shorten) retrieveURL(c fiber.Ctx) error {
