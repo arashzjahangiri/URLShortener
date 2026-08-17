@@ -16,10 +16,11 @@ import (
 )
 
 type Service interface {
-	// Shorten shortenes the url by giving a url string, then returns the shortened id
-	Shorten(ctx context.Context, url entities.URL) (string, error)
+	// Shorten shortenes the url and returns the shortened id.
+	// expiresIn: time until the short URL expires; 0 means no expiry.
+	Shorten(ctx context.Context, url entities.URL, expiresIn time.Duration) (string, error)
 
-	// Retrieve returns the actual url by giving url's shortened id
+	// Retrieve returns the actual url by giving url's shortened id.
 	Retrieve(ctx context.Context, id string) (entities.URL, error)
 }
 
@@ -60,11 +61,7 @@ var (
 	ErrMaxRetriesForCollision = errors.New("max retries exceeded while generating unique key")
 )
 
-// Shorten stores the data and returns the shorten key
-// 1. generate key
-// 2. store on oracle
-// 3. retry on conflicts
-func (s *service) Shorten(ctx context.Context, url entities.URL) (key string, err error) {
+func (s *service) Shorten(ctx context.Context, url entities.URL, expiresIn time.Duration) (key string, err error) {
 	defer func(start time.Time) {
 		var status = metrics_pkg.StatusFailure
 		if err == nil {
@@ -74,45 +71,49 @@ func (s *service) Shorten(ctx context.Context, url entities.URL) (key string, er
 		s.metrics.Counter.IncrementVector("shorten", status)
 	}(time.Now())
 
+	var expiresAt *time.Time
+	if expiresIn > 0 {
+		t := time.Now().Add(expiresIn)
+		expiresAt = &t
+	}
+
+	// Use expiresIn for Redis TTL; fall back to default cache expiration.
+	redisTTL := s.config.CacheExpiration
+	if expiresIn > 0 {
+		redisTTL = expiresIn
+	}
+
 	for attempt := 1; attempt <= s.config.MaxRetriesOnCollision; attempt++ {
 		timestamp := time.Now()
 
 		key = s.generateKey(string(url), timestamp)
 
-		err = s.postgres.insert(ctx, key, string(url), timestamp)
+		err = s.postgres.insert(ctx, key, string(url), timestamp, expiresAt)
 		if err == nil {
-			_ = s.redis.insert(ctx, key, string(url), s.config.CacheExpiration)
-			return key, nil // success
+			_ = s.redis.insert(ctx, key, string(url), redisTTL)
+			return key, nil
 		}
 
 		if errors.Is(err, errUniqueConstraintViolated) {
-			// Collision: retry with new key
 			continue
 		}
 
-		// Some other DB error
 		return "", errors.Join(ErrInsertingIntoPostgres, err)
 	}
 
 	return "", ErrMaxRetriesForCollision
 }
 
-// generateKey generates a random key
-// 1. calculate current epoch timestamp
-// 2. generate a hash via sha256 from timestamp and the value
-// 3. calculate base62 of the trunicated hash
 func (s *service) generateKey(seed string, timestamp time.Time) string {
 	epoch := timestamp.UnixNano()
 	salt := strconv.FormatInt(epoch, 10)
 
-	// TODO: use mobile-number or account-id instead of value
 	hash := sha256.Sum256([]byte(seed + salt))
 	shortHash := hash[:s.config.ShortURLLength]
 
 	return encodeToBase62(shortHash)
 }
 
-// Base62 charset
 const base62Chars = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
 
 func encodeToBase62(input []byte) string {
@@ -126,7 +127,6 @@ func encodeToBase62(input []byte) string {
 		result.WriteByte(base62Chars[mod.Int64()])
 	}
 
-	// reverse result
 	runes := []rune(result.String())
 	for i, j := 0, len(runes)-1; i < j; i, j = i+1, j-1 {
 		runes[i], runes[j] = runes[j], runes[i]
@@ -140,7 +140,6 @@ var (
 	ErrRetreivingDataFromDatabase = errors.New("error retreiving data from database")
 )
 
-// Retrieve retrieves the key's value from the database
 func (s *service) Retrieve(ctx context.Context, id string) (value entities.URL, err error) {
 	defer func(start time.Time) {
 		var status = metrics_pkg.StatusFailure
@@ -155,7 +154,6 @@ func (s *service) Retrieve(ctx context.Context, id string) (value entities.URL, 
 	if err == nil {
 		return entities.URL(urlString), nil
 	}
-	// todo: just log the error
 
 	urlString, err = s.postgres.retrieve(ctx, id)
 	if err != nil {

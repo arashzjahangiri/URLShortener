@@ -14,7 +14,7 @@ import (
 )
 
 type Postgres interface {
-	insert(ctx context.Context, id, url string, timestamp time.Time) (err error)
+	insert(ctx context.Context, id, url string, timestamp time.Time, expiresAt *time.Time) (err error)
 	retrieve(ctx context.Context, id string) (url string, err error)
 }
 
@@ -37,11 +37,11 @@ var (
 
 const (
 	queryInsert = `
-	INSERT INTO urls (id, url, created_at)
-	VALUES ($1, $2, $3)`
+	INSERT INTO urls (id, url, created_at, expires_at)
+	VALUES ($1, $2, $3, $4)`
 )
 
-func (s *postgres) insert(ctx context.Context, id, url string, timestamp time.Time) (err error) {
+func (s *postgres) insert(ctx context.Context, id, url string, timestamp time.Time, expiresAt *time.Time) (err error) {
 	defer func(start time.Time) {
 		if err != nil {
 			s.instance.Vectors.Counter.IncrementVector("urls", "insert", metrics_pkg.StatusFailure)
@@ -51,7 +51,7 @@ func (s *postgres) insert(ctx context.Context, id, url string, timestamp time.Ti
 		s.instance.Vectors.Histogram.ObserveResponseTime(start, "urls", "insert")
 	}(time.Now())
 
-	_, err = s.instance.ExecContext(ctx, queryInsert, id, url, timestamp)
+	_, err = s.instance.ExecContext(ctx, queryInsert, id, url, timestamp, expiresAt)
 	if err != nil {
 		if pgErr, ok := err.(*pq.Error); ok && pgErr.Code == "23505" {
 			return errUniqueConstraintViolated
@@ -71,7 +71,8 @@ const (
 	queryRetrieve = `
 	SELECT url
 	FROM urls
-	WHERE id = $1`
+	WHERE id = $1
+	  AND (expires_at IS NULL OR expires_at > NOW())`
 )
 
 func (s *postgres) retrieve(ctx context.Context, id string) (url string, err error) {

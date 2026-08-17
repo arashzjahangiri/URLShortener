@@ -94,8 +94,8 @@ func initializeServiceInstance() {
 
 type mockPostgres struct{ mock.Mock }
 
-func (m *mockPostgres) insert(ctx context.Context, id, url string, timestamp time.Time) (err error) {
-	args := m.Called(ctx, id, url, timestamp)
+func (m *mockPostgres) insert(ctx context.Context, id, url string, timestamp time.Time, expiresAt *time.Time) (err error) {
+	args := m.Called(ctx, id, url, timestamp, expiresAt)
 	return args.Error(0)
 }
 
