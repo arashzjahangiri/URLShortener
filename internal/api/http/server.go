@@ -42,6 +42,11 @@ func New(log *zap.Logger, urls urls.Service) *Server {
 	{ // requests handlers
 		server.requestApp = fiber.New(fiber.Config{})
 
+		middlewares.NewRateLimit(server.requestApp, log, middlewares.RateLimitConfig{
+			Max:    100,
+			Window: time.Minute,
+		})
+
 		apiGroup := server.requestApp.Group("api/v1")
 		middlewares.NewLanguage(apiGroup, log)
 		handlers.NewShorten(apiGroup, log, i18n, urls)
