@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"errors"
 	"math/big"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -16,8 +17,9 @@ import (
 )
 
 type Service interface {
-	// Shorten shortenes the url by giving a url string, then returns the shortened id
-	Shorten(ctx context.Context, url entities.URL) (string, error)
+	// Shorten shortenes the url by giving a url string and optional custom alias,
+	// then returns the shortened id. Empty alias triggers auto-generation.
+	Shorten(ctx context.Context, url entities.URL, alias string) (string, error)
 
 	// Retrieve returns the actual url by giving url's shortened id
 	Retrieve(ctx context.Context, id string) (entities.URL, error)
@@ -58,13 +60,14 @@ func NewService(cfg *Config, l *zap.Logger) (Service, error) {
 var (
 	ErrInsertingIntoPostgres  = errors.New("error inserting value into postgres")
 	ErrMaxRetriesForCollision = errors.New("max retries exceeded while generating unique key")
+	ErrAliasConflict          = errors.New("alias already in use")
+	ErrAliasInvalid           = errors.New("alias must be 1-32 alphanumeric or hyphen characters")
 )
 
-// Shorten stores the data and returns the shorten key
-// 1. generate key
-// 2. store on oracle
-// 3. retry on conflicts
-func (s *service) Shorten(ctx context.Context, url entities.URL) (key string, err error) {
+// validAlias matches 1–32 chars: letters, digits, hyphens.
+var validAlias = regexp.MustCompile(`^[a-zA-Z0-9\-]{1,32}$`)
+
+func (s *service) Shorten(ctx context.Context, url entities.URL, alias string) (key string, err error) {
 	defer func(start time.Time) {
 		var status = metrics_pkg.StatusFailure
 		if err == nil {
@@ -74,6 +77,31 @@ func (s *service) Shorten(ctx context.Context, url entities.URL) (key string, er
 		s.metrics.Counter.IncrementVector("shorten", status)
 	}(time.Now())
 
+	if alias != "" {
+		return s.shortenWithAlias(ctx, url, alias)
+	}
+
+	return s.shortenAutoKey(ctx, url)
+}
+
+func (s *service) shortenWithAlias(ctx context.Context, url entities.URL, alias string) (string, error) {
+	if !validAlias.MatchString(alias) {
+		return "", ErrAliasInvalid
+	}
+
+	err := s.postgres.insert(ctx, alias, string(url), time.Now())
+	if err != nil {
+		if errors.Is(err, errUniqueConstraintViolated) {
+			return "", ErrAliasConflict
+		}
+		return "", errors.Join(ErrInsertingIntoPostgres, err)
+	}
+
+	_ = s.redis.insert(ctx, alias, string(url), s.config.CacheExpiration)
+	return alias, nil
+}
+
+func (s *service) shortenAutoKey(ctx context.Context, url entities.URL) (key string, err error) {
 	for attempt := 1; attempt <= s.config.MaxRetriesOnCollision; attempt++ {
 		timestamp := time.Now()
 
@@ -82,37 +110,29 @@ func (s *service) Shorten(ctx context.Context, url entities.URL) (key string, er
 		err = s.postgres.insert(ctx, key, string(url), timestamp)
 		if err == nil {
 			_ = s.redis.insert(ctx, key, string(url), s.config.CacheExpiration)
-			return key, nil // success
+			return key, nil
 		}
 
 		if errors.Is(err, errUniqueConstraintViolated) {
-			// Collision: retry with new key
 			continue
 		}
 
-		// Some other DB error
 		return "", errors.Join(ErrInsertingIntoPostgres, err)
 	}
 
 	return "", ErrMaxRetriesForCollision
 }
 
-// generateKey generates a random key
-// 1. calculate current epoch timestamp
-// 2. generate a hash via sha256 from timestamp and the value
-// 3. calculate base62 of the trunicated hash
 func (s *service) generateKey(seed string, timestamp time.Time) string {
 	epoch := timestamp.UnixNano()
 	salt := strconv.FormatInt(epoch, 10)
 
-	// TODO: use mobile-number or account-id instead of value
 	hash := sha256.Sum256([]byte(seed + salt))
 	shortHash := hash[:s.config.ShortURLLength]
 
 	return encodeToBase62(shortHash)
 }
 
-// Base62 charset
 const base62Chars = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
 
 func encodeToBase62(input []byte) string {
@@ -126,7 +146,6 @@ func encodeToBase62(input []byte) string {
 		result.WriteByte(base62Chars[mod.Int64()])
 	}
 
-	// reverse result
 	runes := []rune(result.String())
 	for i, j := 0, len(runes)-1; i < j; i, j = i+1, j-1 {
 		runes[i], runes[j] = runes[j], runes[i]
@@ -140,7 +159,6 @@ var (
 	ErrRetreivingDataFromDatabase = errors.New("error retreiving data from database")
 )
 
-// Retrieve retrieves the key's value from the database
 func (s *service) Retrieve(ctx context.Context, id string) (value entities.URL, err error) {
 	defer func(start time.Time) {
 		var status = metrics_pkg.StatusFailure
@@ -155,7 +173,6 @@ func (s *service) Retrieve(ctx context.Context, id string) (value entities.URL, 
 	if err == nil {
 		return entities.URL(urlString), nil
 	}
-	// todo: just log the error
 
 	urlString, err = s.postgres.retrieve(ctx, id)
 	if err != nil {

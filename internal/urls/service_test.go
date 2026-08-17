@@ -17,7 +17,7 @@ func TestServiceShorten(t *testing.T) {
 		url = "https://example.com"
 	)
 
-	t.Run("success", func(t *testing.T) {
+	t.Run("success auto-key", func(t *testing.T) {
 		initializeServiceInstance()
 
 		{ // prepare the mocks
@@ -30,11 +30,60 @@ func TestServiceShorten(t *testing.T) {
 				Return(nil).Once()
 		}
 
-		id, err := serviceInstance.Shorten(context.TODO(), entities.URL(url))
+		id, err := serviceInstance.Shorten(context.TODO(), entities.URL(url), "")
 		assert.NoError(t, err)
 		assert.NotNil(t, id)
 		postgresMock.AssertExpectations(t)
 		redisMock.AssertExpectations(t)
+	})
+
+	t.Run("success with custom alias", func(t *testing.T) {
+		initializeServiceInstance()
+
+		const alias = "my-brand"
+
+		{ // prepare the mocks
+			postgresMock.
+				On("insert", mock.Anything, alias, url, mock.Anything).
+				Return(nil).Once()
+
+			redisMock.
+				On("insert", mock.Anything, alias, url, serviceInstance.config.CacheExpiration).
+				Return(nil).Once()
+		}
+
+		id, err := serviceInstance.Shorten(context.TODO(), entities.URL(url), alias)
+		assert.NoError(t, err)
+		assert.Equal(t, alias, id)
+		postgresMock.AssertExpectations(t)
+		redisMock.AssertExpectations(t)
+	})
+
+	t.Run("alias conflict", func(t *testing.T) {
+		initializeServiceInstance()
+
+		const alias = "taken"
+
+		{ // prepare the mocks
+			postgresMock.
+				On("insert", mock.Anything, alias, url, mock.Anything).
+				Return(errUniqueConstraintViolated).Once()
+		}
+
+		_, err := serviceInstance.Shorten(context.TODO(), entities.URL(url), alias)
+		if !errors.Is(err, ErrAliasConflict) {
+			t.Errorf("expected ErrAliasConflict, got %v", err)
+		}
+		postgresMock.AssertExpectations(t)
+	})
+
+	t.Run("alias invalid", func(t *testing.T) {
+		initializeServiceInstance()
+
+		_, err := serviceInstance.Shorten(context.TODO(), entities.URL(url), "bad alias!!")
+		if !errors.Is(err, ErrAliasInvalid) {
+			t.Errorf("expected ErrAliasInvalid, got %v", err)
+		}
 	})
 
 	t.Run("check collision", func(t *testing.T) {
@@ -55,7 +104,7 @@ func TestServiceShorten(t *testing.T) {
 					Return(nil).Once()
 			}
 
-			id, err := serviceInstance.Shorten(context.TODO(), entities.URL(url))
+			id, err := serviceInstance.Shorten(context.TODO(), entities.URL(url), "")
 			assert.NoError(t, err)
 			assert.NotNil(t, id)
 			postgresMock.AssertExpectations(t)
@@ -73,7 +122,7 @@ func TestServiceShorten(t *testing.T) {
 				}
 			}
 
-			_, err := serviceInstance.Shorten(context.TODO(), entities.URL(url+"2"))
+			_, err := serviceInstance.Shorten(context.TODO(), entities.URL(url+"2"), "")
 			if !errors.Is(err, ErrMaxRetriesForCollision) {
 				t.Errorf("expect ErrMaxRetriesForCollision error %v", err)
 			}
@@ -90,7 +139,7 @@ func TestServiceShorten(t *testing.T) {
 				Return(errInsertingURL).Once()
 		}
 
-		_, err := serviceInstance.Shorten(context.TODO(), entities.URL(url))
+		_, err := serviceInstance.Shorten(context.TODO(), entities.URL(url), "")
 		if !errors.Is(err, ErrInsertingIntoPostgres) {
 			t.Errorf("expect ErrInsertingIntoPostgres error %v", err)
 		}
